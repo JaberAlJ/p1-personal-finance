@@ -111,3 +111,11 @@ p1-personal-finance/
 - User ownership and financial integrity enforced in application logic and, where practical, database constraints
 
 See `docs/adr/` for the initial decisions.
+
+## Database migrations
+
+Flyway runs versioned SQL migrations at application startup from `src/main/resources/db/migration`.
+Do not edit a migration after it has been applied in a shared environment; create a new versioned migration instead.
+Hibernate schema mutation is not used to manage the schema.
+
+Milestone 2 adds only a technical baseline table to prove the migration path works. Financial domain tables will be introduced in later milestones.
