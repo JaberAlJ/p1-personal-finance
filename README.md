@@ -119,3 +119,18 @@ Do not edit a migration after it has been applied in a shared environment; creat
 Hibernate schema mutation is not used to manage the schema.
 
 Milestone 2 adds only a technical baseline table to prove the migration path works. Financial domain tables will be introduced in later milestones.
+
+## Authentication
+
+The API uses Spring Security with server-side HTTP sessions.
+
+- Fetch a CSRF token from `GET /api/v1/auth/csrf` before registration or login.
+- Send the returned token in the `X-CSRF-TOKEN` header for state-changing requests.
+- A successful login establishes a server-side session using the `JSESSIONID` cookie.
+- Fetch a fresh CSRF token after login.
+- Log out using `POST /api/v1/auth/logout` with a valid CSRF token.
+- The session cookie is HttpOnly and uses SameSite=Lax.
+- Enable `SESSION_COOKIE_SECURE=true` when the application is served over HTTPS.
+
+Registration and login are public endpoints, but CSRF protection still applies.
+The current user's profile is available through `GET /api/v1/users/me`.
