@@ -1,5 +1,6 @@
 package com.example.finance.user.service;
 
+import com.example.finance.account.repository.FinancialAccountRepository;
 import com.example.finance.common.exception.EmailAlreadyRegisteredException;
 import com.example.finance.common.exception.InvalidCurrencyException;
 import com.example.finance.common.exception.InvalidProfileUpdateException;
@@ -22,13 +23,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FinancialAccountRepository accountRepository;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            FinancialAccountRepository accountRepository
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
@@ -86,7 +90,10 @@ public class UserService {
             );
         }
 
-        User user = getById(userId);
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Authenticated user no longer exists."
+                ));
 
         if (request.email() != null) {
             String email = normalizeEmail(request.email());
@@ -100,7 +107,17 @@ public class UserService {
         }
 
         if (request.currencyCode() != null) {
-            user.setCurrencyCode(normalizeCurrency(request.currencyCode()));
+            String requestedCurrency =
+                    normalizeCurrency(request.currencyCode());
+
+            if (!requestedCurrency.equals(user.getCurrencyCode())
+                    && accountRepository.existsByUserId(userId)) {
+                throw new InvalidProfileUpdateException(
+                        "Currency cannot be changed after a financial account has been created."
+                );
+            }
+
+            user.setCurrencyCode(requestedCurrency);
         }
 
         try {
@@ -108,6 +125,14 @@ public class UserService {
         } catch (DataIntegrityViolationException exception) {
             throw new EmailAlreadyRegisteredException();
         }
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockUserForFinancialChange(UUID userId) {
+        userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Authenticated user no longer exists."
+                ));
     }
 
     private String normalizeEmail(String email) {
